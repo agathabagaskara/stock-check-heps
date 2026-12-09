@@ -188,9 +188,9 @@ const CONFIG = {
   // Google Sheet yang di-"Publish to web" sebagai CSV. Header: "Kode AHM", "Stok HEPS" (atau "Stok"), "Harga SAP", opsional "Last Updated".
   STOCK_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS9TmQPEzvUN6pcF6iRO90MCY65ZASWcQmmavrNtNGYAXepMKen2UFLUFbThbRaMLs34LSxz98iYMhD/pub?gid=218830596&single=true&output=csv',
   // Tab lain di spreadsheet yang sama (Publish to web > pilih tab > CSV). Boleh juga diisi nama file di repo, mis. 'katalog.csv'.
-  CATALOG_CSV_URL: '',        // tab Katalog
-  ENGINE_CSV_URL: '',         // tab Nomor Mesin
-  ENGINE_PARTS_CSV_URL: '',   // tab Part per Kode Motor
+  CATALOG_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pub?gid=2060512358&single=true&output=csv',        // tab Katalog
+  ENGINE_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pub?gid=765958526&single=true&output=csv',         // tab Nomor Mesin
+  ENGINE_PARTS_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pub?gid=793845253&single=true&output=csv',   // tab Part per Kode Motor
   CACHE_HOURS: 12,            // katalog disimpan di browser agar tidak diunduh ulang tiap kunjungan
   REFRESH_MS: 3 * 60 * 1000,
   STALE_DAYS: 7,
@@ -198,7 +198,7 @@ const CONFIG = {
   LOCATION: {
     name: 'HEPS Makassar',
     address: 'Jl. Sultan Alauddin No.57, Mangasa, Kec. Tamalate, Kota Makassar, Sulawesi Selatan 90221',
-    hours: '',            // isi jam operasional resmi
+    hours: 'Senin - Jumat 08.00 - 16.00 | Sabtu 07.30 - 12.30',            // isi jam operasional resmi
     wa: '62816330908'
   }
 };
