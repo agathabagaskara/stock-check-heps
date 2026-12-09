@@ -188,9 +188,9 @@ const CONFIG = {
   // Google Sheet yang di-"Publish to web" sebagai CSV. Header: "Kode AHM", "Stok HEPS" (atau "Stok"), "Harga SAP", opsional "Last Updated".
   STOCK_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vS9TmQPEzvUN6pcF6iRO90MCY65ZASWcQmmavrNtNGYAXepMKen2UFLUFbThbRaMLs34LSxz98iYMhD/pub?gid=218830596&single=true&output=csv',
   // Tab lain di spreadsheet yang sama (Publish to web > pilih tab > CSV). Boleh juga diisi nama file di repo, mis. 'katalog.csv'.
-  CATALOG_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pubhtml?gid=2060512358&single=true',        // tab Katalog
-  ENGINE_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pubhtml?gid=765958526&single=true',         // tab Nomor Mesin
-  ENGINE_PARTS_CSV_URL: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQWmndIVfGz8IydNbS62glMi_M08T90TB52hOU98xhPS7Md1-a3Z4qa6aCVAuXUSfQuBK34JvbynEhM/pubhtml?gid=793845253&single=true',   // tab Part per Kode Motor
+  CATALOG_CSV_URL: '',        // tab Katalog
+  ENGINE_CSV_URL: '',         // tab Nomor Mesin
+  ENGINE_PARTS_CSV_URL: '',   // tab Part per Kode Motor
   CACHE_HOURS: 12,            // katalog disimpan di browser agar tidak diunduh ulang tiap kunjungan
   REFRESH_MS: 3 * 60 * 1000,
   STALE_DAYS: 7,
@@ -198,7 +198,7 @@ const CONFIG = {
   LOCATION: {
     name: 'HEPS Makassar',
     address: 'Jl. Sultan Alauddin No.57, Mangasa, Kec. Tamalate, Kota Makassar, Sulawesi Selatan 90221',
-    hours: 'Senin - Jumat 08.00 - 16.00 | Sabtu 07.30 - 12.30',            // isi jam operasional resmi
+    hours: '',            // isi jam operasional resmi
     wa: '62816330908'
   }
 };
@@ -664,15 +664,26 @@ let engRows = [];
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open('heps', 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function cacheGet(k) { try { const d = await idb(); return await new Promise(ok => { const q = d.transaction('c').objectStore('c').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); } catch (e) { return null; } }
 async function cachePut(k, v) { try { (await idb()).transaction('c', 'readwrite').objectStore('c').put(v, k); } catch (e) {} }
-async function getCSV(name, url, force) {
+function hasCols(text, ...cols) {
+  const h = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0].toLowerCase(), miss = cols.filter(c => !h.includes(c));
+  if (miss.length) throw new Error('kolom ' + miss.map(c => '"' + c + '"').join(', ') + ' tidak ditemukan; yang terbaca: "' + text.slice(0, 80).replace(/\s+/g, ' ') + '"');
+}
+async function getCSV(name, url, force, cols = []) {
   if (!url) throw new Error('alamat CSV "' + name + '" belum diisi di CONFIG');
   const c = await cacheGet(name);
-  if (c && !force && Date.now() - c.t < CONFIG.CACHE_HOURS * 36e5) return c.text;
+  if (c && !force && Date.now() - c.t < CONFIG.CACHE_HOURS * 36e5) {
+    try { hasCols(c.text, ...cols); return c.text; } catch (e) { /* salinan tersimpan rusak: ambil ulang */ }
+  }
   try {
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'cb=' + Date.now());
-    if (!res.ok) throw new Error(res.status);
-    const text = await res.text(); cachePut(name, { t: Date.now(), text }); return text;
-  } catch (e) { if (c) return c.text; throw e; }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    hasCols(text, ...cols);          // hanya simpan ke cache jika isinya benar
+    cachePut(name, { t: Date.now(), text }); return text;
+  } catch (e) {
+    if (c) { try { hasCols(c.text, ...cols); return c.text; } catch (_) {} }
+    throw e;
+  }
 }
 function toObjs(text) {
   const r = parseCSV(text), h = r.shift().map(x => x.trim().toLowerCase());
@@ -690,7 +701,7 @@ const split = v => v ? v.split(';').map(x => x.trim()).filter(Boolean) : [];
 async function loadCatalog(force) {
   $('count').textContent = 'Memuat katalog...';
   try {
-    const rows = toObjs(await getCSV('katalog', CONFIG.CATALOG_CSV_URL, force));
+    const rows = toObjs(await getCSV('katalog', CONFIG.CATALOG_CSV_URL, force, ['kode ahm', 'nama part']));
     if (!rows.length || !('kode ahm' in rows[0]) || !('nama part' in rows[0])) throw new Error('kolom "Kode AHM" / "Nama Part" tidak ditemukan');
     P = rows.filter(o => o['kode ahm']).map((o, i) => {
       const h = parseInt(String(o['harga katalog']).replace(/[^\d]/g, ''), 10), tg = split(o['kelompok motor']);
@@ -708,7 +719,7 @@ async function loadCatalog(force) {
   }
 }
 async function loadEngine() {
-  const [a, b] = await Promise.all([getCSV('mesin', CONFIG.ENGINE_CSV_URL, engForce), getCSV('mesin-part', CONFIG.ENGINE_PARTS_CSV_URL, engForce)]);
+  const [a, b] = await Promise.all([getCSV('mesin', CONFIG.ENGINE_CSV_URL, engForce, ['kode mesin', 'nama motor']), getCSV('mesin-part', CONFIG.ENGINE_PARTS_CSV_URL, engForce, ['kode motor', 'part number'])]);
   engForce = false;
   const db = {}, pbc = {};
   toObjs(a).forEach(o => { const k = key(o['kode mesin']); if (k) db[k] = { nama: o['nama motor'], tipe: o['tipe'], codes: split(o['kode motor']), tahun: split(o['tahun']) }; });
